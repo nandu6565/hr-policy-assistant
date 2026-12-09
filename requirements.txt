@@ -1,0 +1,3 @@
+pydantic-settings>=2.6,<3   # Step 1: settings
+pytest>=8.0,<9              # Step 1: testing
+langchain-groq>=0.3         # Step 2: Groq chat model for LangChain (pulls in groq + langchain-core)
