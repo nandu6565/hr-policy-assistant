@@ -5,7 +5,8 @@ from pathlib import Path
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-BASE_DIR = Path(__file__).resolve().parent.parent   # project root folder
+# app/core/config.py -> parents[0]=core, [1]=app, [2]=project root
+BASE_DIR = Path(__file__).resolve().parents[2]
 ENV_FILE = BASE_DIR / ".env"
 
 
@@ -17,15 +18,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     docs_dir: Path = BASE_DIR / "docs"
     chroma_dir: Path = BASE_DIR / "chroma_db"
+    chunk_size: int = 500
+    chunk_overlap: int = 50
 
 
 def load_settings(env_file: Path | None = ENV_FILE) -> Settings:
-    """Build Settings from env vars + an optional .env file.
-
-    env_file=None -> ignore .env completely (used by tests).
-    Pylance can't see that BaseSettings fills fields from the environment,
-    so we silence that one false warning here, in a single place.
-    """
+    """Build Settings from env vars + optional .env (env_file=None -> ignore .env)."""
     return Settings(_env_file=env_file)  # pyright: ignore[reportCallIssue]
 
 
@@ -35,7 +33,7 @@ def get_settings() -> Settings:
     return load_settings()
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":                            # python -m app.core.config
     s = get_settings()
     print("Model    :", s.groq_model)
     print("Docs dir :", s.docs_dir)

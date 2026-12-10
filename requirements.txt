@@ -1,3 +1,7 @@
 pydantic-settings>=2.6,<3   # Step 1: settings
 pytest>=8.0,<9              # Step 1: testing
-langchain-groq>=0.3         # Step 2: Groq chat model for LangChain (pulls in groq + langchain-core)
+langchain-groq>=0.3         # Step 2: Groq via LangChain
+fastapi>=0.115              # Step 3: web framework
+uvicorn>=0.30               # Step 3: ASGI server that runs FastAPI
+
+langchain-text-splitters>=0.3   # Step 4: header-aware + recursive chunking
