@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     chroma_dir: Path = BASE_DIR / "chroma_db"
     chunk_size: int = 500
     chunk_overlap: int = 50
+    embedding_model: str = "BAAI/bge-small-en-v1.5"   # 384-dim, retrieval-tuned
+    embedding_device: str = "cpu"                      # "cuda" if you have an NVIDIA GPU
 
 
 def load_settings(env_file: Path | None = ENV_FILE) -> Settings:

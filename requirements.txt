@@ -5,3 +5,8 @@ fastapi>=0.115              # Step 3: web framework
 uvicorn>=0.30               # Step 3: ASGI server that runs FastAPI
 
 langchain-text-splitters>=0.3   # Step 4: header-aware + recursive chunking
+
+langchain-huggingface>=0.1    # Step 5: sentence-transformers embeddings (pulls torch, numpy)
+
+langchain-huggingface>=0.1      # Step 5: LangChain wrapper for HF embeddings
+sentence-transformers>=3.0      # Step 5: the actual embedding engine (pulls transformers, torch)
