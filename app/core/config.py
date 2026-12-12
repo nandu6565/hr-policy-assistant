@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     chunk_overlap: int = 50
     embedding_model: str = "BAAI/bge-small-en-v1.5"   # 384-dim, retrieval-tuned
     embedding_device: str = "cpu"                      # "cuda" if you have an NVIDIA GPU
+    chroma_collection: str = "hr_policies"     # one collection = one index
+    retrieval_top_k: int = 4            # chunks returned per question
+    retrieval_min_score: float = 0.5    # cosine similarity cut-off (calibrate below)
 
 
 def load_settings(env_file: Path | None = ENV_FILE) -> Settings:

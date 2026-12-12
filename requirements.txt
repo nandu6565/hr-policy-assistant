@@ -10,3 +10,6 @@ langchain-huggingface>=0.1    # Step 5: sentence-transformers embeddings (pulls 
 
 langchain-huggingface>=0.1      # Step 5: LangChain wrapper for HF embeddings
 sentence-transformers>=3.0      # Step 5: the actual embedding engine (pulls transformers, torch)
+
+langchain-chroma>=0.2          # Step 6: LangChain <-> ChromaDB integration (pulls chromadb)
+chromadb>=0.5                  # Step 6: the vector database itself
