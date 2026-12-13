@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     chroma_collection: str = "hr_policies"     # one collection = one index
     retrieval_top_k: int = 4            # chunks returned per question
     retrieval_min_score: float = 0.5    # cosine similarity cut-off (calibrate below)
+    max_context_chars: int = 4000      # max excerpt characters sent to the LLM per question
 
 
 def load_settings(env_file: Path | None = ENV_FILE) -> Settings:
