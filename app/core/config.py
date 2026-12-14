@@ -37,11 +37,17 @@ class Settings(BaseSettings):
     chroma_collection: str = "hr_policies"
 
     # ---- Retrieval (Steps 7 & 9) ----
-    retrieval_mode: Literal["vector", "bm25"] = "vector"   # which retriever the app uses
-    retrieval_top_k: int = 4                               # chunks returned per question
-    retrieval_min_score: float = 0.55                       # cosine cut-off for vector mode
+    retrieval_mode: Literal["vector", "bm25", "hybrid"] = "hybrid"   # default: best of both
+    retrieval_min_score: float = 0.55                # cosine cut-off for the vector retriever
+    retrieval_top_k: int = 4                               # chunks returned per question                      # cosine cut-off for vector mode
     bm25_min_score: float = 0.0                            # BM25: drop chunks scoring <= this
                                                            # (0 = no shared words at all)
+                                                           
+        # ---- Hybrid (Step 10) ----
+    hybrid_candidate_k: int = 10                     # results fetched from EACH retriever before fusion
+    rrf_k: int = 60                                  # RRF smoothing constant (paper default)
+    hybrid_vector_weight: float = 1.0                # vote weight of the vector ranking
+    hybrid_bm25_weight: float = 1.0                  # vote weight of the BM25 ranking                                                      
 
     # ---- RAG (Step 8) ----
     max_context_chars: int = 4000                          # excerpt characters sent to the LLM

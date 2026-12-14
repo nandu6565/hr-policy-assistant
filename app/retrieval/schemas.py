@@ -11,6 +11,7 @@ class RetrievedChunk:
     NOTE: the score scale depends on the retriever:
       - vector: cosine similarity, roughly 0..1
       - bm25:   unbounded keyword score (e.g. 0.4 .. 12.0)
+      - hybrid: RRF score, small values (e.g. 0.016 .. 0.033 with k=60)
     Only compare scores produced by the SAME retriever for the SAME query.
     """
     chunk_id: str
@@ -19,6 +20,8 @@ class RetrievedChunk:
     title: str       # document title from the "# " heading
     section: str     # section from the "## " heading ("" if none)
     score: float     # relevance score (scale depends on retriever, see above)
+    found_by: tuple[str, ...] = ()   # retrievers that returned this chunk, e.g. ("vector", "bm25")
+                                     # (filled by hybrid fusion; empty for single retrievers)
 
     @property
     def citation(self) -> str:
