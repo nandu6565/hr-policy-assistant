@@ -1,15 +1,24 @@
-pydantic-settings>=2.6,<3   # Step 1: settings
-pytest>=8.0,<9              # Step 1: testing
-langchain-groq>=0.3         # Step 2: Groq via LangChain
-fastapi>=0.115              # Step 3: web framework
-uvicorn>=0.30               # Step 3: ASGI server that runs FastAPI
+# ---- Step 1: configuration & testing ----
+pydantic-settings>=2.6,<3       # typed settings from env / .env
+pytest>=8.0,<9                  # test runner
 
-langchain-text-splitters>=0.3   # Step 4: header-aware + recursive chunking
+# ---- Step 2: LLM ----
+langchain-groq>=0.3             # Groq chat model for LangChain (pulls groq + langchain-core)
 
-langchain-huggingface>=0.1    # Step 5: sentence-transformers embeddings (pulls torch, numpy)
+# ---- Step 3: API ----
+fastapi>=0.115                  # web framework
+uvicorn>=0.30                   # ASGI server that runs FastAPI
 
-langchain-huggingface>=0.1      # Step 5: LangChain wrapper for HF embeddings
-sentence-transformers>=3.0      # Step 5: the actual embedding engine (pulls transformers, torch)
+# ---- Step 4: chunking ----
+langchain-text-splitters>=0.3   # header-aware + recursive splitters
 
-langchain-chroma>=0.2          # Step 6: LangChain <-> ChromaDB integration (pulls chromadb)
-chromadb>=0.5                  # Step 6: the vector database itself
+# ---- Step 5: embeddings ----
+langchain-huggingface>=0.1      # LangChain wrapper for Hugging Face embeddings
+sentence-transformers>=3.0      # embedding engine (pulls transformers, torch)
+
+# ---- Step 6: vector store ----
+langchain-chroma>=0.2           # LangChain <-> ChromaDB integration
+chromadb>=0.5                   # the vector database
+
+# ---- Step 9: keyword search ----
+rank-bm25>=0.2.2                # BM25Okapi scoring (small, pure Python + numpy)

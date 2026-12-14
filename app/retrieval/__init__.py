@@ -1,9 +1,14 @@
 """Retrieval package: find the chunks most relevant to a question."""
-from app.retrieval.base import Retriever
-from app.retrieval.factory import get_retriever
-from app.retrieval.filters import build_source_filter
-from app.retrieval.schemas import RetrievedChunk
-from app.retrieval.vector import VectorRetriever
+from app.retrieval.base import Retriever                          # the common interface (Protocol)
+from app.retrieval.bm25 import BM25Index, BM25Retriever, tokenize  # keyword retrieval (Step 9)
+from app.retrieval.factory import create_retriever, get_retriever # build by mode / cached app retriever
+from app.retrieval.filters import build_source_filter, normalize_sources   # source filtering helpers
+from app.retrieval.schemas import RetrievedChunk                  # result type for every retriever
+from app.retrieval.vector import VectorRetriever                  # semantic retrieval (Step 7)
 
-__all__ = ["Retriever", "RetrievedChunk", "VectorRetriever", "get_retriever",
-           "build_source_filter"]
+__all__ = [
+    "Retriever", "RetrievedChunk",
+    "VectorRetriever", "BM25Retriever", "BM25Index", "tokenize",
+    "create_retriever", "get_retriever",
+    "build_source_filter", "normalize_sources",
+]

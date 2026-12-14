@@ -1,19 +1,27 @@
-"""Build ChromaDB metadata filters ("where" clauses)."""
-from typing import Any
+"""Source-file filters shared by all retrievers."""
+from typing import Any   # value type of Chroma's "where" dict (strings, lists, nested dicts)
+
+
+def normalize_sources(sources: list[str] | None) -> list[str]:
+    """Clean a list of source file names: trim, drop blanks, remove duplicates, keep order.
+
+    None / [] / ["", "  "]   -> []
+    ["a.md", " b.md ", "a.md"] -> ["a.md", "b.md"]
+    """
+    if not sources:
+        return []
+    # dict.fromkeys removes duplicates while keeping first-seen order.
+    return list(dict.fromkeys(s.strip() for s in sources if s and s.strip()))
 
 
 def build_source_filter(sources: list[str] | None) -> dict[str, Any] | None:
-    """Restrict search to the given source files.
+    """Chroma "where" clause restricting search to the given source files (vector search).
 
-    None / []           -> None                          (search everything)
-    ["a.md"]            -> {"source": "a.md"}            (exact match)
-    ["a.md", "b.md"]    -> {"source": {"$in": [...]}}    (any of these)
+    []                -> None                         (search everything)
+    ["a.md"]          -> {"source": "a.md"}           (exact match)
+    ["a.md", "b.md"]  -> {"source": {"$in": [...]}}   (any of these)
     """
-    if not sources:
-        return None
-
-    # Remove blanks and duplicates while keeping the caller's order.
-    cleaned = list(dict.fromkeys(s.strip() for s in sources if s and s.strip()))
+    cleaned = normalize_sources(sources)
     if not cleaned:
         return None
     if len(cleaned) == 1:

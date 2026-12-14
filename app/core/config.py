@@ -1,9 +1,12 @@
 """All app settings in one place, loaded from .env and validated at startup."""
-from functools import lru_cache
-from pathlib import Path
+from functools import lru_cache   # cache get_settings() so .env is read once per process
+from pathlib import Path          # OS-independent file paths (Windows \ vs Linux /)
+from typing import Literal        # restrict a setting to a fixed set of string values
 
-from pydantic import SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import SecretStr    # hides the API key in logs, repr() and error messages
+from pydantic_settings import BaseSettings, SettingsConfigDict   # BaseSettings: fills fields from
+                                                                 # env vars/.env; SettingsConfigDict:
+                                                                 # configures that loading
 
 # app/core/config.py -> parents[0]=core, [1]=app, [2]=project root
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -13,19 +16,35 @@ ENV_FILE = BASE_DIR / ".env"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
-    groq_api_key: SecretStr                          # required: no default
+    # ---- LLM (Step 2) ----
+    groq_api_key: SecretStr                          # required: no default -> fail fast if missing
     groq_model: str = "openai/gpt-oss-120b"
+
+    # ---- App ----
     log_level: str = "INFO"
+
+    # ---- Documents & chunking (Step 4) ----
     docs_dir: Path = BASE_DIR / "docs"
+    chunk_size: int = 500                            # max characters per chunk
+    chunk_overlap: int = 50                          # characters shared by neighbouring chunks
+
+    # ---- Embeddings (Step 5) ----
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_device: str = "cpu"
+
+    # ---- Vector store (Step 6) ----
     chroma_dir: Path = BASE_DIR / "chroma_db"
-    chunk_size: int = 500
-    chunk_overlap: int = 50
-    embedding_model: str = "BAAI/bge-small-en-v1.5"   # 384-dim, retrieval-tuned
-    embedding_device: str = "cpu"                      # "cuda" if you have an NVIDIA GPU
-    chroma_collection: str = "hr_policies"     # one collection = one index
-    retrieval_top_k: int = 4            # chunks returned per question
-    retrieval_min_score: float = 0.5    # cosine similarity cut-off (calibrate below)
-    max_context_chars: int = 4000      # max excerpt characters sent to the LLM per question
+    chroma_collection: str = "hr_policies"
+
+    # ---- Retrieval (Steps 7 & 9) ----
+    retrieval_mode: Literal["vector", "bm25"] = "vector"   # which retriever the app uses
+    retrieval_top_k: int = 4                               # chunks returned per question
+    retrieval_min_score: float = 0.55                       # cosine cut-off for vector mode
+    bm25_min_score: float = 0.0                            # BM25: drop chunks scoring <= this
+                                                           # (0 = no shared words at all)
+
+    # ---- RAG (Step 8) ----
+    max_context_chars: int = 4000                          # excerpt characters sent to the LLM
 
 
 def load_settings(env_file: Path | None = ENV_FILE) -> Settings:
@@ -41,6 +60,7 @@ def get_settings() -> Settings:
 
 if __name__ == "__main__":                            # python -m app.core.config
     s = get_settings()
-    print("Model    :", s.groq_model)
-    print("Docs dir :", s.docs_dir)
-    print("API key  :", s.groq_api_key)
+    print("Model          :", s.groq_model)
+    print("Retrieval mode :", s.retrieval_mode)
+    print("Docs dir       :", s.docs_dir)
+    print("API key        :", s.groq_api_key)
