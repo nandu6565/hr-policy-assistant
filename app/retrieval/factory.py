@@ -15,6 +15,8 @@ from app.retrieval.hybrid import HybridRetriever       # fuses several retriever
 from app.retrieval.vector import VectorRetriever       # semantic retriever
 from app.vectorstore import get_vector_store           # cached Chroma store (Step 6)
 
+from app.retrieval.rerank import RerankingRetriever, Scorer, get_scorer   # optional reranking wrapper
+
 RetrievalMode = Literal["vector", "bm25", "hybrid"]
 
 
@@ -28,6 +30,30 @@ def _bm25(store: Chroma, top_k: int, min_score: float) -> BM25Retriever:
     return BM25Retriever(BM25Index(load_documents_from_store(store)), top_k=top_k, min_score=min_score)
 
 
+def _base_retriever(
+    mode: RetrievalMode, store: Chroma, top_k: int, vector_min_score: float,
+    bm25_min_score: float, candidate_k: int, rrf_k: int, vector_weight: float, bm25_weight: float,
+) -> Retriever:
+    """The first-stage retriever (vector, bm25 or hybrid), before any reranking."""
+    if mode == "vector":
+        return _vector(store, top_k, vector_min_score)
+    if mode == "bm25":
+        return _bm25(store, top_k, bm25_min_score)
+    if mode == "hybrid":
+        depth = max(candidate_k, top_k)              # each side must fetch at least top_k
+        return HybridRetriever(
+            retrievers={
+                "vector": _vector(store, depth, vector_min_score),
+                "bm25": _bm25(store, depth, bm25_min_score),
+            },
+            top_k=top_k,
+            candidate_k=depth,
+            rrf_k=rrf_k,
+            weights={"vector": vector_weight, "bm25": bm25_weight},
+        )
+    raise ValueError(f"unknown retrieval mode: {mode!r}")
+
+
 def create_retriever(
     mode: RetrievalMode,
     store: Chroma,
@@ -38,25 +64,20 @@ def create_retriever(
     rrf_k: int = 60,
     vector_weight: float = 1.0,
     bm25_weight: float = 1.0,
+    scorer: Scorer | None = None,
+    rerank_candidate_k: int = 10,
+    rerank_min_score: float = 0.0,
 ) -> Retriever:
-    """Build a retriever of the requested type (pure function: easy to test)."""
-    if mode == "vector":
-        return _vector(store, top_k, vector_min_score)
-    if mode == "bm25":
-        return _bm25(store, top_k, bm25_min_score)
-    if mode == "hybrid":
-        # Sub-retrievers fetch `candidate_k` each; the hybrid cuts the fused list to `top_k`.
-        return HybridRetriever(
-            retrievers={
-                "vector": _vector(store, candidate_k, vector_min_score),
-                "bm25": _bm25(store, candidate_k, bm25_min_score),
-            },
-            top_k=top_k,
-            candidate_k=candidate_k,
-            rrf_k=rrf_k,
-            weights={"vector": vector_weight, "bm25": bm25_weight},
-        )
-    raise ValueError(f"unknown retrieval mode: {mode!r}")
+    """Build a retriever; if a scorer is given, wrap it with cross-encoder reranking."""
+    # With reranking, the first stage returns MORE candidates (rerank_candidate_k);
+    # the reranker then re-orders them and keeps the final top_k.
+    first_stage_k = max(rerank_candidate_k, top_k) if scorer else top_k
+    base = _base_retriever(mode, store, first_stage_k, vector_min_score, bm25_min_score,
+                           candidate_k, rrf_k, vector_weight, bm25_weight)
+    if scorer is None:
+        return base
+    return RerankingRetriever(base, scorer, top_k=top_k,
+                              candidate_k=first_stage_k, min_score=rerank_min_score)
 
 
 @lru_cache
@@ -73,4 +94,7 @@ def get_retriever() -> Retriever:
         rrf_k=s.rrf_k,
         vector_weight=s.hybrid_vector_weight,
         bm25_weight=s.hybrid_bm25_weight,
+        scorer=get_scorer() if s.rerank_enabled else None,   # loads the cross-encoder once
+        rerank_candidate_k=s.rerank_candidate_k,
+        rerank_min_score=s.rerank_min_score,
     )

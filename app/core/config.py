@@ -47,7 +47,14 @@ class Settings(BaseSettings):
     hybrid_candidate_k: int = 10                     # results fetched from EACH retriever before fusion
     rrf_k: int = 60                                  # RRF smoothing constant (paper default)
     hybrid_vector_weight: float = 1.0                # vote weight of the vector ranking
-    hybrid_bm25_weight: float = 1.0                  # vote weight of the BM25 ranking                                                      
+    hybrid_bm25_weight: float = 1.0                  # vote weight of the BM25 ranking     
+    
+        # ---- Reranking (Step 11) ----
+    rerank_enabled: bool = True                      # wrap the retriever with a cross-encoder
+    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"   # ~90 MB, CPU-friendly
+    rerank_candidate_k: int = 10                     # candidates the reranker re-scores
+    rerank_min_score: float = 0.0                    # drop chunks below this relevance (0..1);
+                                                     # 0.0 = keep all until calibrated                                                 
 
     # ---- RAG (Step 8) ----
     max_context_chars: int = 4000                          # excerpt characters sent to the LLM

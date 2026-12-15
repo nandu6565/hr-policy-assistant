@@ -13,6 +13,7 @@ class RetrievedChunk:
       - bm25:   unbounded keyword score (e.g. 0.4 .. 12.0)
       - hybrid: RRF score, small values (e.g. 0.016 .. 0.033 with k=60)
     Only compare scores produced by the SAME retriever for the SAME query.
+      - reranked: cross-encoder relevance, 0..1 (comparable across queries; can be thresholded)
     """
     chunk_id: str
     text: str

@@ -11,6 +11,7 @@ from app.core import get_settings, setup_logging             # settings + log fo
 from app.retrieval import RetrievedChunk, create_retriever   # result type + retriever builder
 from app.retrieval.base import Retriever                     # type hint for built retrievers
 from app.vectorstore import get_vector_store                 # shared Chroma store (all modes)
+from app.retrieval import get_scorer                         # cached cross-encoder scorer (for --rerank)
 
 ALL_MODES = ["vector", "bm25", "hybrid"]
 
@@ -25,10 +26,15 @@ def parse_args() -> argparse.Namespace:
                         help="restrict to a file; repeat for several")
     parser.add_argument("--min-score", type=float, default=None,
                         help="override the threshold of vector or bm25 mode (ignored for hybrid)")
+    parser.add_argument("--rerank", action="store_true",
+                        help="also show each mode re-ordered by the cross-encoder")
+    parser.add_argument("--rerank-min-score", type=float, default=None,
+                        help="override RERANK_MIN_SCORE for the reranked results")
     return parser.parse_args()
 
 
-def build(mode: str, min_score: float | None) -> Retriever:
+def build(mode: str, min_score: float | None,
+          scorer=None, rerank_min_score: float | None = None) -> Retriever:
     """Build one retriever from settings; --min-score overrides only that mode's threshold."""
     s = get_settings()
     return create_retriever(
@@ -41,6 +47,9 @@ def build(mode: str, min_score: float | None) -> Retriever:
         rrf_k=s.rrf_k,
         vector_weight=s.hybrid_vector_weight,
         bm25_weight=s.hybrid_bm25_weight,
+        scorer=scorer,                                         # None -> no reranking
+        rerank_candidate_k=s.rerank_candidate_k,
+        rerank_min_score=s.rerank_min_score if rerank_min_score is None else rerank_min_score,
     )
 
 
@@ -60,7 +69,14 @@ def main() -> None:
 
     mode = args.mode or settings.retrieval_mode
     modes = ALL_MODES if mode == "all" else [mode]
-    retrievers = {m: build(m, args.min_score) for m in modes}   # built once, reused per question
+    
+    # Plain (first-stage) retrievers for the chosen mode(s).
+    retrievers = {m: build(m, args.min_score) for m in modes}
+    # Optional: the same modes, re-ordered by the cross-encoder, for side-by-side comparison.
+    if args.rerank:
+        scorer = get_scorer()                                  # load the model once
+        for m in modes:
+            retrievers[f"{m}+rerank"] = build(m, args.min_score, scorer, args.rerank_min_score)
 
     def run(question: str) -> None:
         print(f"\nQ: {question}")

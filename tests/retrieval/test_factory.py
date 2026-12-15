@@ -7,6 +7,8 @@ from app.retrieval import (
     VectorRetriever,      # expected type for "vector"
     create_retriever,     # factory under test
 )
+from app.retrieval import RerankingRetriever     # expected wrapper type when a scorer is given
+from tests.retrieval.conftest import FakeScorer  # scorer double (no model download)
 
 
 def test_vector_mode_builds_vector_retriever(store):
@@ -28,6 +30,16 @@ def test_hybrid_mode_combines_vector_and_bm25(store):
     top = retriever.retrieve("password characters")[0]
     assert top.chunk_id == "it-000"                      # BM25's only hit + a vector vote
     assert top.found_by == ("vector", "bm25")
+    
+def test_scorer_wraps_hybrid_with_reranker(store):
+    scorer = FakeScorer()
+    retriever = create_retriever("hybrid", store, top_k=2, vector_min_score=-1.0,
+                                 scorer=scorer, rerank_candidate_k=4)
+    assert isinstance(retriever, RerankingRetriever)
+    assert isinstance(retriever.base, HybridRetriever)
+    results = retriever.retrieve("password characters")
+    assert len(results) == 2                             # cut to final top_k
+    assert len(scorer.calls[0][1]) == 4                  # reranker saw all 4 candidates
 
 
 def test_unknown_mode_rejected(store):

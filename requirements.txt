@@ -14,7 +14,7 @@ langchain-text-splitters>=0.3   # header-aware + recursive splitters
 
 # ---- Step 5: embeddings ----
 langchain-huggingface>=0.1      # LangChain wrapper for Hugging Face embeddings
-sentence-transformers>=3.0      # embedding engine (pulls transformers, torch)
+sentence-transformers>=4.0      # embeddings (Step 5) + CrossEncoder reranker (Step 11)
 
 # ---- Step 6: vector store ----
 langchain-chroma>=0.2           # LangChain <-> ChromaDB integration

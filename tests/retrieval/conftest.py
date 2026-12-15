@@ -27,3 +27,14 @@ def store(tmp_path):
     store = build_vector_store(client, "retrieval_test", DeterministicFakeEmbedding(size=16), "fake")
     index_chunks(store, CHUNKS)
     return store
+
+class FakeScorer:
+    """Scorer double: returns a preset score per text (default 0.0) and records calls."""
+
+    def __init__(self, scores: dict[str, float] | None = None):
+        self.scores = scores or {}                       # text -> score
+        self.calls: list[tuple[str, list[str]]] = []     # (query, texts) per call
+
+    def score(self, query: str, texts: list[str]) -> list[float]:
+        self.calls.append((query, list(texts)))
+        return [self.scores.get(text, 0.0) for text in texts]

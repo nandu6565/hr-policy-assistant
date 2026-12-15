@@ -6,6 +6,12 @@ from app.retrieval.filters import build_source_filter, normalize_sources   # sou
 from app.retrieval.hybrid import HybridRetriever, reciprocal_rank_fusion   # hybrid retrieval (Step 10)
 from app.retrieval.schemas import RetrievedChunk                           # result type for every retriever
 from app.retrieval.vector import VectorRetriever                           # semantic retrieval (Step 7)
+from app.retrieval.rerank import (    # reranking (Step 11)
+    CrossEncoderScorer,               # real scorer: wraps a sentence-transformers CrossEncoder
+    RerankingRetriever,               # wraps any retriever and re-orders its candidates
+    Scorer,                           # protocol: (query, texts) -> relevance scores
+    get_scorer,                       # cached app scorer built from settings
+)
 
 __all__ = [
     "Retriever", "RetrievedChunk",
@@ -13,4 +19,5 @@ __all__ = [
     "HybridRetriever", "reciprocal_rank_fusion",
     "create_retriever", "get_retriever",
     "build_source_filter", "normalize_sources",
+    "RerankingRetriever", "Scorer", "CrossEncoderScorer", "get_scorer",
 ]
