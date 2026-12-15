@@ -54,7 +54,13 @@ class Settings(BaseSettings):
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"   # ~90 MB, CPU-friendly
     rerank_candidate_k: int = 10                     # candidates the reranker re-scores
     rerank_min_score: float = 0.0                    # drop chunks below this relevance (0..1);
-                                                     # 0.0 = keep all until calibrated                                                 
+                                                     # 0.0 = keep all until calibrated     
+                                                     
+        # ---- Contextual compression (Step 12) ----
+    compression_enabled: bool = True                 # shorten chunks to their most relevant sentences
+    compression_max_sentences: int = 2               # sentences kept per chunk (best-scored, original order)
+    compression_min_score: float = 0.0               # also drop sentences below this relevance (0..1);
+                                                     # 0.0 = keep the top N regardless (calibrate later)                                                                                             
 
     # ---- RAG (Step 8) ----
     max_context_chars: int = 4000                          # excerpt characters sent to the LLM

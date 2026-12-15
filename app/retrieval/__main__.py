@@ -12,6 +12,8 @@ from app.retrieval import RetrievedChunk, create_retriever   # result type + ret
 from app.retrieval.base import Retriever                     # type hint for built retrievers
 from app.vectorstore import get_vector_store                 # shared Chroma store (all modes)
 from app.retrieval import get_scorer                         # cached cross-encoder scorer (for --rerank)
+from app.core import get_settings                      # compression knobs from .env
+from app.retrieval import CompressingRetriever         # sentence-level compression wrapper
 
 ALL_MODES = ["vector", "bm25", "hybrid"]
 
@@ -30,6 +32,8 @@ def parse_args() -> argparse.Namespace:
                         help="also show each mode re-ordered by the cross-encoder")
     parser.add_argument("--rerank-min-score", type=float, default=None,
                         help="override RERANK_MIN_SCORE for the reranked results")
+    parser.add_argument("--compress", action="store_true",
+                        help="also show each mode reranked AND compressed to relevant sentences")
     return parser.parse_args()
 
 
@@ -74,9 +78,17 @@ def main() -> None:
     retrievers = {m: build(m, args.min_score) for m in modes}
     # Optional: the same modes, re-ordered by the cross-encoder, for side-by-side comparison.
     if args.rerank:
-        scorer = get_scorer()                                  # load the model once
-        for m in modes:
-            retrievers[f"{m}+rerank"] = build(m, args.min_score, scorer, args.rerank_min_score)
+            # Optional: the same modes, reranked AND compressed, for side-by-side comparison.
+        if args.compress:
+            s = get_settings()
+            scorer = get_scorer()                              # same cached cross-encoder
+            for m in modes:
+                reranked = build(m, args.min_score, scorer, args.rerank_min_score)   # rerank first
+                retrievers[f"{m}+rerank+compress"] = CompressingRetriever(            # then compress
+                    reranked, scorer,
+                    max_sentences=s.compression_max_sentences,
+                    min_score=s.compression_min_score,
+                )
 
     def run(question: str) -> None:
         print(f"\nQ: {question}")

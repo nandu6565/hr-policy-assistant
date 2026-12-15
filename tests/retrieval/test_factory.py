@@ -9,6 +9,7 @@ from app.retrieval import (
 )
 from app.retrieval import RerankingRetriever     # expected wrapper type when a scorer is given
 from tests.retrieval.conftest import FakeScorer  # scorer double (no model download)
+from app.retrieval import CompressingRetriever   # expected wrapper type when a compressor is given
 
 
 def test_vector_mode_builds_vector_retriever(store):
@@ -41,6 +42,15 @@ def test_scorer_wraps_hybrid_with_reranker(store):
     assert len(results) == 2                             # cut to final top_k
     assert len(scorer.calls[0][1]) == 4                  # reranker saw all 4 candidates
 
+def test_compressor_wraps_reranked_retriever(store):
+    scorer = FakeScorer()
+    retriever = create_retriever("hybrid", store, top_k=2, vector_min_score=-1.0,
+                                 scorer=scorer, rerank_candidate_k=4,
+                                 compress_scorer=scorer, compress_max_sentences=1)
+    assert isinstance(retriever, CompressingRetriever)     # outermost wrapper
+    assert isinstance(retriever.base, RerankingRetriever)  # reranker is inside it
+    results = retriever.retrieve("password characters")
+    assert len(results) <= 2                               # never more than top_k
 
 def test_unknown_mode_rejected(store):
     with pytest.raises(ValueError, match="unknown retrieval mode"):

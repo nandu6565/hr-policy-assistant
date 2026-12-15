@@ -12,6 +12,7 @@ from app.retrieval.rerank import (    # reranking (Step 11)
     Scorer,                           # protocol: (query, texts) -> relevance scores
     get_scorer,                       # cached app scorer built from settings
 )
+from app.retrieval.compress import CompressingRetriever   # shortens chunks to relevant sentences (Step 12)
 
 __all__ = [
     "Retriever", "RetrievedChunk",
@@ -19,5 +20,5 @@ __all__ = [
     "HybridRetriever", "reciprocal_rank_fusion",
     "create_retriever", "get_retriever",
     "build_source_filter", "normalize_sources",
-    "RerankingRetriever", "Scorer", "CrossEncoderScorer", "get_scorer",
+    "RerankingRetriever", "Scorer", "CrossEncoderScorer", "get_scorer","CompressingRetriever"
 ]
