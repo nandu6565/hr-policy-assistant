@@ -10,6 +10,7 @@ from app.retrieval import (
 from app.retrieval import RerankingRetriever     # expected wrapper type when a scorer is given
 from tests.retrieval.conftest import FakeScorer  # scorer double (no model download)
 from app.retrieval import CompressingRetriever   # expected wrapper type when a compressor is given
+from app.retrieval import ExpandingRetriever   # expected wrapper when an expander is given
 
 
 def test_vector_mode_builds_vector_retriever(store):
@@ -51,6 +52,21 @@ def test_compressor_wraps_reranked_retriever(store):
     assert isinstance(retriever.base, RerankingRetriever)  # reranker is inside it
     results = retriever.retrieve("password characters")
     assert len(results) <= 2                               # never more than top_k
+    
+class _NoExtraQueries:
+    """Expander double that adds no rewrites (no LLM)."""
+
+    def expand(self, question: str) -> list[str]:
+        return []
+
+
+def test_expander_sits_inside_the_reranker(store):
+    scorer = FakeScorer()
+    retriever = create_retriever("hybrid", store, top_k=2, vector_min_score=-1.0,
+                                 scorer=scorer, rerank_candidate_k=4,
+                                 expander=_NoExtraQueries())
+    assert isinstance(retriever, RerankingRetriever)     # reranker is the outermost wrapper
+    assert isinstance(retriever.base, ExpandingRetriever) # expansion sits directly inside it
 
 def test_unknown_mode_rejected(store):
     with pytest.raises(ValueError, match="unknown retrieval mode"):

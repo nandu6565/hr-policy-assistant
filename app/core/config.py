@@ -60,7 +60,11 @@ class Settings(BaseSettings):
     compression_enabled: bool = True                 # shorten chunks to their most relevant sentences
     compression_max_sentences: int = 2               # sentences kept per chunk (best-scored, original order)
     compression_min_score: float = 0.0               # also drop sentences below this relevance (0..1);
-                                                     # 0.0 = keep the top N regardless (calibrate later)                                                                                             
+                                                     # 0.0 = keep the top N regardless (calibrate later)   
+                                                     
+       # ---- Query expansion (Step 15) ----
+    query_expansion: Literal["none", "multi", "hyde"] = "none"   # extra LLM-written queries per question
+    query_expansion_count: int = 3                               # paraphrases for multi (ignored by hyde)                                                                                                                                            
 
     # ---- RAG (Step 8) ----
     max_context_chars: int = 4000                          # excerpt characters sent to the LLM

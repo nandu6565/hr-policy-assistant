@@ -18,6 +18,9 @@ from app.vectorstore import get_vector_store           # cached Chroma store (St
 from app.retrieval.rerank import RerankingRetriever, Scorer, get_scorer   # optional reranking wrapper
 from app.retrieval.compress import CompressingRetriever   # optional sentence-level compression wrapper
 
+from app.llm.client import get_llm                                             # the Groq chat model (ASSUMPTION: no arguments)
+from app.retrieval.expand import ExpandingRetriever, QueryExpander, build_expander   # query expansion (Step 15)
+
 RetrievalMode = Literal["vector", "bm25", "hybrid"]
 
 
@@ -71,17 +74,23 @@ def create_retriever(
     compress_scorer: Scorer | None = None,
     compress_max_sentences: int = 2,
     compress_min_score: float = 0.0,
+    expander: QueryExpander | None = None,
 ) -> Retriever:
-    """Build a retriever: first stage, then optional reranking, then optional compression."""
+    """Build a retriever: first stage, optional query expansion, optional reranking, optional compression."""
     # With reranking, the first stage returns MORE candidates (rerank_candidate_k).
     first_stage_k = max(rerank_candidate_k, top_k) if scorer else top_k
-    base = _base_retriever(mode, store, first_stage_k, vector_min_score, bm25_min_score,
-                           candidate_k, rrf_k, vector_weight, bm25_weight)
+    retriever: Retriever = _base_retriever(mode, store, first_stage_k, vector_min_score, bm25_min_score,
+                                           candidate_k, rrf_k, vector_weight, bm25_weight)
+
+    # Stage 1b (optional): search every rewrite of the question, then fuse the rankings.
+    # It sits BEFORE the reranker, so the reranker still judges candidates against the original question.
+    if expander is not None:
+        retriever = ExpandingRetriever(retriever, expander, top_k=first_stage_k,
+                                       candidate_k=first_stage_k, rrf_k=rrf_k)
 
     # Stage 2 (optional): cross-encoder reranking, cut to the final top_k.
-    retriever: Retriever = base
     if scorer is not None:
-        retriever = RerankingRetriever(base, scorer, top_k=top_k,
+        retriever = RerankingRetriever(retriever, scorer, top_k=top_k,
                                        candidate_k=first_stage_k, min_score=rerank_min_score)
 
     # Stage 3 (optional): shorten the final chunks to their most relevant sentences.
@@ -90,6 +99,7 @@ def create_retriever(
                                          max_sentences=compress_max_sentences,
                                          min_score=compress_min_score)
     return retriever
+
 
 @lru_cache
 def get_retriever() -> Retriever:
@@ -111,4 +121,9 @@ def get_retriever() -> Retriever:
         compress_scorer=get_scorer() if s.compression_enabled else None,   # same cached model
         compress_max_sentences=s.compression_max_sentences,
         compress_min_score=s.compression_min_score,
+        expander=build_expander(                                   # None when expansion is off
+            s.query_expansion,
+            get_llm() if s.query_expansion != "none" else None,    # only load the LLM client when needed
+            s.query_expansion_count,
+        ),
     )
