@@ -21,6 +21,8 @@ from app.retrieval.compress import CompressingRetriever   # optional sentence-le
 from app.llm.client import get_llm                                             # the Groq chat model (ASSUMPTION: no arguments)
 from app.retrieval.expand import ExpandingRetriever, QueryExpander, build_expander   # query expansion (Step 15)
 
+from app.retrieval.parent import ParentChildRetriever, ParentStore   # parent-child stage (Step 16)
+
 RetrievalMode = Literal["vector", "bm25", "hybrid"]
 
 
@@ -75,23 +77,29 @@ def create_retriever(
     compress_max_sentences: int = 2,
     compress_min_score: float = 0.0,
     expander: QueryExpander | None = None,
+    parent_store: ParentStore | None = None,   # section lookup; None turns the stage off (Step 16)
+    parent_max_chars: int = 2000,
 ) -> Retriever:
-    """Build a retriever: first stage, optional query expansion, optional reranking, optional compression."""
+    """Build a retriever: first stage, optional expansion, optional reranking, optional parent swap, optional compression."""
     # With reranking, the first stage returns MORE candidates (rerank_candidate_k).
     first_stage_k = max(rerank_candidate_k, top_k) if scorer else top_k
     retriever: Retriever = _base_retriever(mode, store, first_stage_k, vector_min_score, bm25_min_score,
                                            candidate_k, rrf_k, vector_weight, bm25_weight)
 
     # Stage 1b (optional): search every rewrite of the question, then fuse the rankings.
-    # It sits BEFORE the reranker, so the reranker still judges candidates against the original question.
     if expander is not None:
         retriever = ExpandingRetriever(retriever, expander, top_k=first_stage_k,
                                        candidate_k=first_stage_k, rrf_k=rrf_k)
 
-    # Stage 2 (optional): cross-encoder reranking, cut to the final top_k.
+    # Stage 2 (optional): cross-encoder reranking of the CHILD chunks, cut to the final top_k.
     if scorer is not None:
         retriever = RerankingRetriever(retriever, scorer, top_k=top_k,
                                        candidate_k=first_stage_k, min_score=rerank_min_score)
+
+    # Stage 2b (optional): replace each ranked child with its parent section, dropping duplicates (Step 16).
+    if parent_store is not None:
+        retriever = ParentChildRetriever(retriever, parent_store, top_k=top_k,
+                                         max_parent_chars=parent_max_chars)
 
     # Stage 3 (optional): shorten the final chunks to their most relevant sentences.
     if compress_scorer is not None:
@@ -99,7 +107,6 @@ def create_retriever(
                                          max_sentences=compress_max_sentences,
                                          min_score=compress_min_score)
     return retriever
-
 
 @lru_cache
 def get_retriever() -> Retriever:
@@ -126,4 +133,6 @@ def get_retriever() -> Retriever:
             get_llm() if s.query_expansion != "none" else None,    # only load the LLM client when needed
             s.query_expansion_count,
         ),
+        parent_store=ParentStore.from_dir(s.docs_dir) if s.parent_child_enabled else None,   # None when off
+        parent_max_chars=s.parent_max_chars,
     )

@@ -14,6 +14,7 @@ from app.retrieval.rerank import (    # reranking (Step 11)
 )
 from app.retrieval.compress import CompressingRetriever   # shortens chunks to relevant sentences (Step 12)
 from app.retrieval.expand import ExpandingRetriever   # searches several rewrites and fuses rankings (Step 15)
+from app.retrieval.parent import ParentChildRetriever, ParentStore   # child-to-section swap (Step 16)
 
 __all__ = [
     "Retriever", "RetrievedChunk",
@@ -21,5 +22,6 @@ __all__ = [
     "HybridRetriever", "reciprocal_rank_fusion",
     "create_retriever", "get_retriever",
     "build_source_filter", "normalize_sources",
-    "RerankingRetriever", "Scorer", "CrossEncoderScorer", "get_scorer","CompressingRetriever", "ExpandingRetriever"
+    "RerankingRetriever", "Scorer", "CrossEncoderScorer", "get_scorer","CompressingRetriever", "ExpandingRetriever",
+    "ParentChildRetriever", "ParentStore"
 ]

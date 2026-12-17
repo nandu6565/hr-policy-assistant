@@ -64,7 +64,11 @@ class Settings(BaseSettings):
                                                      
        # ---- Query expansion (Step 15) ----
     query_expansion: Literal["none", "multi", "hyde"] = "none"   # extra LLM-written queries per question
-    query_expansion_count: int = 3                               # paraphrases for multi (ignored by hyde)                                                                                                                                            
+    query_expansion_count: int = 3                               # paraphrases for multi (ignored by hyde)     
+    
+        # ---- Parent-child retrieval (Step 16) ----
+    parent_child_enabled: bool = True     # swap each matched chunk for the whole section it belongs to
+    parent_max_chars: int = 2000          # cap on parent text sent onward, to protect the context budget                                                                                                                                       
 
     # ---- RAG (Step 8) ----
     max_context_chars: int = 4000                          # excerpt characters sent to the LLM
