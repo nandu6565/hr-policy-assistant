@@ -22,3 +22,5 @@ chromadb>=0.5                   # the vector database
 
 # ---- Step 9: keyword search ----
 rank-bm25>=0.2.2                # BM25Okapi scoring (small, pure Python + numpy)
+
+langgraph   # graph-based workflow orchestration (Step 17)
