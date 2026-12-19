@@ -43,6 +43,7 @@ def test_out_of_scope_questions_are_counted_but_not_scored():
     assert len(report.cases) == 1                                          # only the in-scope question is scored
     assert report.out_of_scope == 1
     assert report.out_of_scope_returned == 1                               # retrieval still returned something
+    assert report.out_of_scope_hits == (("cricket", ("hotels",)),)         # the question and the section it matched
 
 
 def test_repeated_sections_count_once_and_depth_is_the_largest_k():

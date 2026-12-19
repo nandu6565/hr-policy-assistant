@@ -17,7 +17,7 @@ def config_label(settings) -> str:
     return (
         f"mode={settings.retrieval_mode} rerank={settings.rerank_enabled} "
         f"compress={settings.compression_enabled} parent={settings.parent_child_enabled} "
-        f"expand={settings.query_expansion}"
+        f"bm25_weight={settings.hybrid_bm25_weight} expand={settings.query_expansion}"
     )
 
 
@@ -38,6 +38,8 @@ def main() -> None:
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET, help="JSONL file of labelled questions")
     parser.add_argument("--k", default="1,3,5,10", help="comma-separated cut-offs for recall and nDCG")
     parser.add_argument("--misses", action="store_true", help="list in-scope questions missed at the largest k")
+    parser.add_argument("--show-out-of-scope", action="store_true",
+                        help="list out-of-scope questions that still returned chunks, with the sections they matched")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -55,6 +57,10 @@ def main() -> None:
     retriever = get_retriever()                          # the production configuration, as set by the environment
     report = evaluate(lambda question, depth: retriever.retrieve(question, top_k=depth), cases, ks)
     print_report(report, config_label(settings))
+
+    if args.show_out_of_scope:
+        for question, sections in report.out_of_scope_hits:
+            print(f"OUT-OF-SCOPE RETURNED {question!r} top={list(sections)}")
 
     if args.misses:
         largest = report.ks[-1]
