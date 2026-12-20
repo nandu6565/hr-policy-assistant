@@ -5,27 +5,10 @@ strings the answer was built from. The contexts here are the text of the chunks 
 answer cites. Uncited chunks that the generator saw are not included.
 """
 
-# dataclass: generates __init__ and __eq__ for a small record. frozen=True makes instances immutable.
-from dataclasses import dataclass
-# Callable: type hint for any function that takes a question and returns an AnswerWithContexts.
-from typing import Callable
-
+# AnswerWithContexts: the record this adapter returns, defined in answer_types so the eval side can import it alone.
+from app.evaluation.answer_quality.answer_types import AnswerWithContexts
 # run_workflow: the Step 17 entry point. Routes a question through classify, then RAG or a canned reply.
 from app.workflow.factory import run_workflow
-
-
-@dataclass(frozen=True)
-class AnswerWithContexts:
-    """One answered question plus the context strings the answer cites."""
-
-    # The final answer text the user would see.
-    answer: str
-    # Text of each cited chunk, in citation order. A tuple keeps the record immutable.
-    contexts: tuple[str, ...]
-
-
-# Type alias so samples.py accepts any answering function. Tests pass fakes through this same type.
-AnswerFn = Callable[[str], AnswerWithContexts]
 
 
 def answer_with_workflow(question: str) -> AnswerWithContexts:

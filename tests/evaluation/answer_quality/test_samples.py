@@ -3,8 +3,12 @@
 # EvalCase: the Step 18 dataclass, built here directly.
 from app.evaluation.dataset import EvalCase
 # AnswerWithContexts: the adapter's output type, reused as the fake's return value.
-from app.evaluation.answer_quality.rag_adapter import AnswerWithContexts
+# AnswerWithContexts: imported from answer_types so this test does not load the workflow.
+from app.evaluation.answer_quality.answer_types import AnswerWithContexts
 # The function under test.
+# Skip this module when RAGAS can't import, which is the case in the main .venv. It runs in .venv-eval.
+import pytest  # test framework; importorskip below comes from it (skip this line if pytest is already imported at the top)
+pytest.importorskip("ragas", reason="RAGAS runs in .venv-eval only; see requirements-eval.txt")
 from app.evaluation.answer_quality.samples import build_samples
 
 

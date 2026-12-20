@@ -68,7 +68,12 @@ class Settings(BaseSettings):
     
         # ---- Parent-child retrieval (Step 16) ----
     parent_child_enabled: bool = True     # swap each matched chunk for the whole section it belongs to
-    parent_max_chars: int = 2000          # cap on parent text sent onward, to protect the context budget                                                                                                                                       
+    parent_max_chars: int = 2000          # cap on parent text sent onward, to protect the context budget  
+    
+        # ---- Step 20: Redis answer cache ----
+    cache_enabled: bool = True                         # switch the cache off without a code change
+    redis_url: str = "redis://localhost:6379/0"        # if this ever includes a password, make it a SecretStr
+    cache_ttl_seconds: int = 3600                      # how long a grounded answer stays cached                                                                                                                                     
 
     # ---- RAG (Step 8) ----
     max_context_chars: int = 4000                          # excerpt characters sent to the LLM

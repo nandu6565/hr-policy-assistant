@@ -6,7 +6,8 @@ from collections.abc import Iterable
 from ragas import SingleTurnSample
 
 from app.evaluation.dataset import EvalCase
-from app.evaluation.answer_quality.rag_adapter import AnswerFn
+# AnswerFn: the answering-function type, imported from answer_types so this module never loads the workflow.
+from app.evaluation.answer_quality.answer_types import AnswerFn
 
 
 def build_samples(

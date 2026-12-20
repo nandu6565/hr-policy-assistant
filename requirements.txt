@@ -25,5 +25,6 @@ rank-bm25>=0.2.2                # BM25Okapi scoring (small, pure Python + numpy)
 
 langgraph   # graph-based workflow orchestration (Step 17)
 
-# RAGAS: reference-free RAG answer metrics (faithfulness, answer relevancy, context precision)
-ragas==0.2.15
+# ---- Step 20: Redis answer cache ----
+redis>=5,<6                     # Redis client used by the answer cache
+fakeredis>=2.23                 # in-memory Redis for tests, so they need no server
