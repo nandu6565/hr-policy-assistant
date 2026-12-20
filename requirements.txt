@@ -24,3 +24,6 @@ chromadb>=0.5                   # the vector database
 rank-bm25>=0.2.2                # BM25Okapi scoring (small, pure Python + numpy)
 
 langgraph   # graph-based workflow orchestration (Step 17)
+
+# RAGAS: reference-free RAG answer metrics (faithfulness, answer relevancy, context precision)
+ragas==0.2.15
