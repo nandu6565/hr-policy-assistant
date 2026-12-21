@@ -37,3 +37,4 @@ class ChatResponse(BaseModel):
     citations: list[CitationOut]   # resolved sources, in order of first appearance
     model: str                     # which LLM produced the answer
     latency_ms: int                # end-to-end time for this request
+    cached: bool = False           # True when the answer was served from the cache instead of the pipeline

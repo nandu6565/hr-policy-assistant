@@ -5,6 +5,8 @@ import pytest  # fixtures and parametrize
 
 from fastapi.testclient import TestClient   # in-process HTTP client for the app
 from langchain_core.language_models.chat_models import BaseChatModel   # type hint for use_pipeline()
+from app.cache.null import NullAnswerCache  # no-op cache, so these tests never touch Redis
+from app.cache.provider import get_answer_cache, get_cache_scope  # the two new dependencies
 
 from app.core import get_settings, load_settings   # override settings so tests ignore your .env
 from app.main import app                           # app under test
@@ -32,6 +34,8 @@ def client(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "gsk_test_123")
     monkeypatch.delenv("GROQ_MODEL", raising=False)
     app.dependency_overrides[get_settings] = lambda: load_settings(env_file=None)
+    app.dependency_overrides[get_answer_cache] = lambda: NullAnswerCache()  # every request misses
+    app.dependency_overrides[get_cache_scope] = lambda: "test-scope"        # fixed scope; no docs read
     yield TestClient(app)
     app.dependency_overrides.clear()   # don't leak overrides into other test files
 
