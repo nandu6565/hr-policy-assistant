@@ -4,6 +4,7 @@ import time  # perf_counter() to measure end-to-end latency
 from typing import Annotated  # Annotated[Type, Depends(...)]: type hint + dependency in one
 
 from fastapi import APIRouter, Depends  # APIRouter: group of endpoints; Depends: dependency injection
+from opentelemetry import trace  # tracing API: the span that wraps each request
 from pydantic import ValidationError  # raised when a stored entry no longer matches the response contract
 
 from app.api.schemas import ChatRequest, ChatResponse, CitationOut  # request/response contract
@@ -15,6 +16,7 @@ from app.rag import RagPipeline, get_rag_pipeline  # pipeline type + provider (t
 
 logger = logging.getLogger(__name__)  # logger named "app.api.routes.chat"
 router = APIRouter(tags=["chat"])  # tags group this endpoint under "chat" in /docs
+tracer = trace.get_tracer(__name__)  # spans created here are named after this module
 
 
 def _elapsed_ms(start: float) -> int:
@@ -31,42 +33,47 @@ def chat(
     scope: Annotated[str, Depends(get_cache_scope)],  # configuration and document version the answer depends on
 ) -> ChatResponse:
     """Answer an employee question using only the HR policy documents."""
-    # Plain `def` (not async): the pipeline makes blocking calls (embedding + Groq),
-    # so FastAPI runs this in a thread pool and the event loop stays free.
-    start = time.perf_counter()  # start the end-to-end timer
+    # Plain `def` (not async): the pipeline makes blocking calls, so FastAPI runs this in a thread pool.
+    # The root span for the whole request. The pipeline's spans nest under it.
+    with tracer.start_as_current_span("chat.request") as span:
+        start = time.perf_counter()  # start the end-to-end timer
+        span.set_attribute("chat.question_chars", len(req.question))  # size only, never the text
 
-    # Sources change which chunks are retrieved, so they are part of the key.
-    # None and [] both mean "search every file", so both map to the same key.
-    sources = sorted(set(req.sources or []))  # deduplicate and sort, so order does not split the cache
-    key = answer_cache_key(req.question, f"{scope}|sources={','.join(sources)}")  # namespaced, hashed key
+        # Sources change which chunks are retrieved, so they are part of the key.
+        # None and [] both mean "search every file", so both map to the same key.
+        sources = sorted(set(req.sources or []))  # deduplicate and sort, so order does not split the cache
+        key = answer_cache_key(req.question, f"{scope}|sources={','.join(sources)}")  # namespaced, hashed key
 
-    cached = cache.get(key)  # None on a miss, on a Redis outage, or for a corrupt entry
-    if cached is not None:
-        try:
-            hit = ChatResponse.model_validate(
-                {**cached, "latency_ms": _elapsed_ms(start), "cached": True}  # stored body plus this request's timing
-            )
-        except ValidationError:
-            hit = None  # a stored entry that no longer fits the contract is treated as a miss
-        if hit is not None:
-            logger.info("Chat | cache=hit latency_ms=%d", hit.latency_ms)
-            return hit  # answered without calling the pipeline or Groq
+        cached = cache.get(key)  # None on a miss, on a Redis outage, or for a corrupt entry
+        if cached is not None:
+            try:
+                hit = ChatResponse.model_validate(
+                    {**cached, "latency_ms": _elapsed_ms(start), "cached": True}  # stored body plus this request's timing
+                )
+            except ValidationError:
+                hit = None  # a stored entry that no longer fits the contract is treated as a miss
+            if hit is not None:
+                span.set_attribute("cache.hit", True)  # the pipeline was skipped, so there are no rag spans
+                logger.info("Chat | cache=hit latency_ms=%d", hit.latency_ms)
+                return hit  # answered without calling the pipeline or Groq
 
-    result = pipeline.answer(req.question, sources=req.sources)  # Groq errors -> api/errors.py
-    response = ChatResponse(
-        answer=result.answer,
-        grounded=result.grounded,
-        citations=[CitationOut.from_citation(c) for c in result.citations],
-        model=settings.groq_model,
-        latency_ms=_elapsed_ms(start),
-        cached=False,
-    )
-    logger.info(
-        "Chat | cache=miss grounded=%s citations=%d latency_ms=%d",
-        response.grounded, len(response.citations), response.latency_ms,
-    )
+        span.set_attribute("cache.hit", False)  # the pipeline runs below and its spans nest here
+        result = pipeline.answer(req.question, sources=req.sources)  # Groq errors -> api/errors.py
+        response = ChatResponse(
+            answer=result.answer,
+            grounded=result.grounded,
+            citations=[CitationOut.from_citation(c) for c in result.citations],
+            model=settings.groq_model,
+            latency_ms=_elapsed_ms(start),
+            cached=False,
+        )
+        span.set_attribute("rag.grounded", response.grounded)  # same value the response reports
+        logger.info(
+            "Chat | cache=miss grounded=%s citations=%d latency_ms=%d",
+            response.grounded, len(response.citations), response.latency_ms,
+        )
 
-    if response.grounded:
-        # Only grounded answers are stored. A refusal is cheap to recompute and must not stick around.
-        cache.set(key, response.model_dump(exclude={"latency_ms", "cached"}))  # timing and flag are per request
-    return response
+        if response.grounded:
+            # Only grounded answers are stored. A refusal is cheap to recompute and must not stick around.
+            cache.set(key, response.model_dump(exclude={"latency_ms", "cached"}))  # timing and flag are per request
+        return response

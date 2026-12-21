@@ -28,3 +28,6 @@ langgraph   # graph-based workflow orchestration (Step 17)
 # ---- Step 20: Redis answer cache ----
 redis>=5,<6                     # Redis client used by the answer cache
 fakeredis>=2.23                 # in-memory Redis for tests, so they need no server
+
+opentelemetry-api>=1.27,<2  # the tracing API the app code calls (spans and attributes)
+opentelemetry-sdk>=1.27,<2  # the SDK that records, batches and exports spans

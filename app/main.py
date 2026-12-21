@@ -7,6 +7,7 @@ from fastapi import FastAPI                       # the web application class
 from app.api import register_error_handlers, router   # global Groq-error handler + all endpoints
 from app.core import get_settings, setup_logging      # validated settings + log configuration
 from app.rag import get_rag_pipeline                  # warm-up: load model, open DB, create LLM client
+from app.telemetry import setup_telemetry            # configures tracing once, at startup
 
 logger = logging.getLogger(__name__)   # logger named "app.main"
 
@@ -16,6 +17,7 @@ async def lifespan(app: FastAPI):
     """Code before `yield` runs at startup; code after it runs at shutdown."""
     settings = get_settings()               # fail fast: invalid .env stops the server immediately
     setup_logging(settings.log_level)
+    setup_telemetry(settings)               # register the tracer provider before any request is served
     logger.info("Starting %s | model=%s", app.title, settings.groq_model)
 
     # Warm-up: load the embedding model, open ChromaDB and create the Groq client NOW,

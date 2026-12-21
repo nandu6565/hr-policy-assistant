@@ -10,8 +10,10 @@ from app.rag.context import select_within_budget                # step 3: fit be
 from app.rag.prompts import NOT_FOUND_MESSAGE, build_messages   # refusal text + prompt builder (step 4)
 from app.rag.schemas import RagAnswer                           # return type of answer()
 from app.retrieval import Retriever                             # Protocol: any object with .retrieve()
+from opentelemetry import trace  # the tracing API: tracers and spans
 
 logger = logging.getLogger(__name__)   # logger named "app.rag.pipeline"
+_tracer = trace.get_tracer(__name__)  # named after this module, so spans show where they came from
 
 
 class RagPipeline:
@@ -25,37 +27,50 @@ class RagPipeline:
         self.max_context_chars = max_context_chars
 
     def answer(self, question: str, sources: list[str] | None = None) -> RagAnswer:
-        """Run the full pipeline for one question."""
-        # 1) Retrieve relevant chunks (already thresholded and sorted best-first).
-        t0 = time.perf_counter()
-        chunks = self.retriever.retrieve(question, sources=sources)
-        retrieval_ms = (time.perf_counter() - t0) * 1000
+        """Run the full pipeline for one question, recorded as one span with a child span per stage."""
+        # The root span for this question. It holds the request-level attributes, never the question text,
+        # which may be personal. The same rule applies to the logs.
+        with _tracer.start_as_current_span("rag.answer") as root:
+            root.set_attribute("rag.question_chars", len(question))  # size only
+            root.set_attribute("rag.sources_filtered", bool(sources))  # whether a file filter was used
 
-        # 2) Nothing relevant -> refuse WITHOUT calling the LLM.
-        #    Fast (ms), free (no Groq call), and the model gets no chance to hallucinate.
-        if not chunks:
-            logger.info("RAG | no relevant chunks -> refusal | retrieval_ms=%.0f", retrieval_ms)
-            return RagAnswer(answer=NOT_FOUND_MESSAGE, grounded=False, retrieved=0)
+            # 1) Retrieve. A child span, so retrieval time shows up on its own.
+            t0 = time.perf_counter()
+            with _tracer.start_as_current_span("rag.retrieve") as span:
+                chunks = self.retriever.retrieve(question, sources=sources)  # already thresholded and sorted
+                span.set_attribute("rag.retrieved", len(chunks))  # how many chunks cleared the threshold
+            retrieval_ms = (time.perf_counter() - t0) * 1000
 
-        # 3) Fit the best chunks into the prompt budget.
-        context = select_within_budget(chunks, self.max_context_chars)
+            # 2) Nothing relevant -> refuse without calling the LLM. No llm span is created on this path.
+            if not chunks:
+                root.set_attribute("rag.grounded", False)
+                root.set_attribute("rag.refused_without_llm", True)
+                logger.info("RAG | no relevant chunks -> refusal | retrieval_ms=%.0f", retrieval_ms)
+                return RagAnswer(answer=NOT_FOUND_MESSAGE, grounded=False, retrieved=0)
 
-        # 4) Ask the LLM, grounded on the numbered excerpts.
-        #    Groq errors (rate limit, timeout...) are NOT caught here: they propagate to the
-        #    global handler in app/api/errors.py, which maps them to 429/503/504.
-        t1 = time.perf_counter()
-        response = self.llm.invoke(build_messages(question, context))
-        generation_ms = (time.perf_counter() - t1) * 1000
+            # 3) Fit the best chunks into the prompt budget.
+            context = select_within_budget(chunks, self.max_context_chars)
 
-        # 5) Validate citations and build the final answer.
-        result = parse_answer(str(response.content).strip(), context)
+            # 4) Ask the LLM. A child span, so generation time shows up on its own.
+            #    Groq errors are not caught here. start_as_current_span records them on the span and
+            #    re-raises, so they still reach the global handler in app/api/errors.py.
+            t1 = time.perf_counter()
+            with _tracer.start_as_current_span("rag.llm") as span:
+                response = self.llm.invoke(build_messages(question, context))
+                span.set_attribute("rag.prompt_excerpts", len(context))  # excerpts sent to the model
+            generation_ms = (time.perf_counter() - t1) * 1000
 
-        # One structured line per question: tells you if retrieval or the LLM is slow,
-        # and whether answers are grounded. (The question text is NOT logged: it may be personal.)
-        logger.info(
-            "RAG | retrieved=%d in_prompt=%d grounded=%s citations=%s "
-            "retrieval_ms=%.0f generation_ms=%.0f",
-            len(chunks), len(context), result.grounded,
-            [c.number for c in result.citations], retrieval_ms, generation_ms,
-        )
+            # 5) Validate citations and build the final answer.
+            result = parse_answer(str(response.content).strip(), context)
+            root.set_attribute("rag.grounded", result.grounded)
+            root.set_attribute("rag.citations", len(result.citations))
+            root.set_attribute("rag.retrieval_ms", round(retrieval_ms))
+            root.set_attribute("rag.generation_ms", round(generation_ms))
+
+            logger.info(
+                "RAG | retrieved=%d in_prompt=%d grounded=%s citations=%s "
+                "retrieval_ms=%.0f generation_ms=%.0f",
+                len(chunks), len(context), result.grounded,
+                [c.number for c in result.citations], retrieval_ms, generation_ms,
+            )
         return result
