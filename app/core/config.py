@@ -78,11 +78,6 @@ class Settings(BaseSettings):
     # ---- RAG (Step 8) ----
     max_context_chars: int = 4000                          # excerpt characters sent to the LLM
     
-    otel_enabled: bool = True  # switch tracing on or off without code changes
-    otel_exporter: Literal["console", "none"] = "console"  # "console" prints spans; "none" records them without exporting
-    otel_service_name: str = "hr-policy-assistant"  # shown as service.name on every span
-
-
 def load_settings(env_file: Path | None = ENV_FILE) -> Settings:
     """Build Settings from env vars + optional .env (env_file=None -> ignore .env)."""
     return Settings(_env_file=env_file)  # pyright: ignore[reportCallIssue]

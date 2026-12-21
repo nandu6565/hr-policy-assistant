@@ -6,7 +6,7 @@ pytest>=8.0,<9                  # test runner
 langchain-groq>=0.3             # Groq chat model for LangChain (pulls groq + langchain-core)
 
 # ---- Step 3: API ----
-fastapi>=0.115                  # web framework
+fastapi==0.166.0                 # web framework
 uvicorn>=0.30                   # ASGI server that runs FastAPI
 
 # ---- Step 4: chunking ----
@@ -31,3 +31,5 @@ fakeredis>=2.23                 # in-memory Redis for tests, so they need no ser
 
 opentelemetry-api>=1.27,<2  # the tracing API the app code calls (spans and attributes)
 opentelemetry-sdk>=1.27,<2  # the SDK that records, batches and exports spans
+
+opentelemetry-exporter-otlp-proto-http>=1.27,<2  # sends spans over HTTP to the collector

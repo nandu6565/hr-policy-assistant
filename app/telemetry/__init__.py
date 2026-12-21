@@ -1,4 +1,4 @@
-"""Tracing: spans for each request and each RAG stage, exported to the chosen destination."""
-from app.telemetry.setup import setup_telemetry  # the one call that configures tracing at startup
+"""Tracing: startup and shutdown driven by OTEL_* variables, plus trace context for log lines."""
+from app.telemetry.setup import setup_telemetry, shutdown_telemetry  # the two calls the app makes
 
-__all__ = ["setup_telemetry"]  # the only public name in this package
+__all__ = ["setup_telemetry", "shutdown_telemetry"]  # the public names of this package

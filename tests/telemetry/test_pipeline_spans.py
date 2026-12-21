@@ -31,7 +31,7 @@ def test_refusal_produces_root_and_retrieve_spans_only(spans) -> None:
     assert result.answer == NOT_FOUND_MESSAGE  # the sentinel reply never reached the answer
     assert "rag.answer" in names  # the root span
     assert "rag.retrieve" in names  # the retrieval child
-    assert "rag.llm" not in names  # the refusal path never creates an LLM span
+    assert not any("gen_ai.operation.name" in s.attributes for s in spans.get_finished_spans())  # no LLM span on the refusal path
 
 
 def test_question_text_is_never_recorded(spans) -> None:

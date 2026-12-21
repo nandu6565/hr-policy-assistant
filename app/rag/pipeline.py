@@ -51,12 +51,22 @@ class RagPipeline:
             # 3) Fit the best chunks into the prompt budget.
             context = select_within_budget(chunks, self.max_context_chars)
 
-            # 4) Ask the LLM. A child span, so generation time shows up on its own.
-            #    Groq errors are not caught here. start_as_current_span records them on the span and
-            #    re-raises, so they still reach the global handler in app/api/errors.py.
+            # 4) Ask the LLM. Named by the GenAI convention ("chat <model>") and given its standard attributes.
+            #    Groq errors are not caught here. start_as_current_span records them and re-raises them.
             t1 = time.perf_counter()
-            with _tracer.start_as_current_span("rag.llm") as span:
+            model_name = getattr(self.llm, "model_name", None)  # the chat model's name, if the class exposes one
+            span_name = f"chat {model_name}" if model_name else "chat"  # operation first, then the model
+            with _tracer.start_as_current_span(span_name) as span:
+                span.set_attribute("gen_ai.operation.name", "chat")  # standard operation name
+                span.set_attribute("gen_ai.system", "groq")  # provider; this key is experimental and renamed in newer spec versions
+                if model_name:
+                    span.set_attribute("gen_ai.request.model", str(model_name))  # the model that was asked
                 response = self.llm.invoke(build_messages(question, context))
+                usage = getattr(response, "usage_metadata", None) or {}  # token counts, when the provider returns them
+                if "input_tokens" in usage:
+                    span.set_attribute("gen_ai.usage.input_tokens", int(usage["input_tokens"]))
+                if "output_tokens" in usage:
+                    span.set_attribute("gen_ai.usage.output_tokens", int(usage["output_tokens"]))
                 span.set_attribute("rag.prompt_excerpts", len(context))  # excerpts sent to the model
             generation_ms = (time.perf_counter() - t1) * 1000
 

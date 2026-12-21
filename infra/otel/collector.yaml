@@ -1,0 +1,28 @@
+receivers:
+  otlp:  # receive spans from the app
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318  # the app's OTEL_EXPORTER_OTLP_ENDPOINT points here
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  memory_limiter:  # drop data instead of crashing when the collector runs out of memory
+    check_interval: 1s
+    limit_mib: 256
+  batch:  # group spans before sending, which is cheaper than one request per span
+    send_batch_size: 512
+    timeout: 5s
+
+exporters:
+  otlp/jaeger:  # forward to Jaeger over its OTLP gRPC port
+    endpoint: jaeger:4317  # service name from docker-compose, inside the compose network
+    tls:
+      insecure: true  # plain connection inside the compose network; use TLS between real hosts
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]  # memory_limiter must come first
+      exporters: [otlp/jaeger]

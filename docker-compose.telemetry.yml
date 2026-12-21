@@ -1,0 +1,18 @@
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:latest  # pin a specific version tag before production
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true  # accept OTLP from the collector, not only from its own protocols
+    ports:
+      - "16686:16686"  # Jaeger web UI, open in the browser
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest  # pin a specific version tag before production
+    command: ["--config=/etc/otelcol/config.yaml"]  # load the config file mounted below
+    volumes:
+      - ./infra/otel/collector.yaml:/etc/otelcol/config.yaml:ro  # read-only config from the repo
+    ports:
+      - "4318:4318"  # OTLP over HTTP: where the app sends spans
+      - "4317:4317"  # OTLP over gRPC: for other services later
+    depends_on:
+      - jaeger  # start Jaeger first so the collector can forward to it
