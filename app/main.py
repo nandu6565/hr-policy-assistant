@@ -8,6 +8,7 @@ from app.api import register_error_handlers, router  # global Groq-error handler
 from app.core import get_settings, setup_logging  # validated settings + log configuration
 from app.rag import get_rag_pipeline  # warm-up: load model, open DB, create LLM client
 from app.telemetry import setup_telemetry, shutdown_telemetry  # tracing startup and flush-on-shutdown
+from app.telemetry.exclusions import is_noise  # predicate that skips tracing for docs, health and favicon requests
 
 logger = logging.getLogger(__name__)  # logger named "app.main"
 
@@ -33,7 +34,12 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     """App factory: one place that assembles the application."""
-    app = FastAPI(title="HR Policy Assistant", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="HR Policy Assistant",
+        version="0.1.0",
+        lifespan=lifespan,
+        telemetry={"exclude": is_noise},  # other telemetry options keep their defaults; auto_configure stays False
+    )
     register_error_handlers(app)  # Groq errors -> clean 429/502/503/504 responses
     app.include_router(router)  # /health, /chat, /search
     return app
