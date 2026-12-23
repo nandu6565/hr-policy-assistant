@@ -102,4 +102,5 @@ def test_transient_llm_errors_fall_back_to_retrieved_text(client, error):
     body = resp.json()
     assert body["answer"].startswith(DEGRADED_PREFIX)  # labelled as not generated
     assert body["grounded"] is False  # fallback replies are never grounded, so never cached
+    assert body["degraded"] is True  # the API tells the UI this is a fallback
     assert "boom-secret-detail" not in resp.text  # provider details still never leak

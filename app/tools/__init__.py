@@ -1,0 +1,1 @@
+"""Read-only tools the model may call while it answers a question."""

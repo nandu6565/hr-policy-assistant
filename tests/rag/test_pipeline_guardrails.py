@@ -83,6 +83,7 @@ def test_transient_failure_falls_back_to_retrieved_text(monkeypatch: pytest.Monk
     result = pipe.answer("How many sick leaves can I take?")
     assert result.answer.startswith(DEGRADED_PREFIX)  # labelled as not generated
     assert not result.grounded
+    assert result.degraded  # the pipeline marks the reply as a fallback    
     assert "12 days" in result.answer  # the retrieved passage is shown
 
 

@@ -66,6 +66,7 @@ def chat(
             model=settings.groq_model,
             latency_ms=_elapsed_ms(start),
             cached=False,
+            degraded=result.degraded,  # copy the pipeline's flag into the response
         )
         span.set_attribute("rag.grounded", response.grounded)  # same value the response reports
         logger.info(

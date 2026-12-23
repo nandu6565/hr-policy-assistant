@@ -34,3 +34,4 @@ class RagAnswer:
     citations: list[Citation] = field(default_factory=list)     # fresh empty list per instance
     grounded: bool = False                                      # True only if backed by >= 1 valid citation
     retrieved: int = 0                                          # excerpts actually sent to the LLM
+    degraded: bool = False  # True when the LLM was unavailable and the answer is retrieved text, not a generated reply
